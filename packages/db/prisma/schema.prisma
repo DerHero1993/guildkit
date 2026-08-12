@@ -1,0 +1,178 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Plan {
+  FREE
+  PREMIUM
+}
+
+enum TicketStatus {
+  OPEN
+  CLAIMED
+  CLOSED
+}
+
+model Guild {
+  id        String    @id
+  name      String
+  icon      String?
+  ownerId   String
+  plan      Plan      @default(FREE)
+  planUntil DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  modules      GuildModule[]
+  ticketPanels TicketPanel[]
+  tickets      Ticket[]
+  githubFeeds     GitHubFeed[]
+  githubProjects  GitHubProject[]
+  githubShowcase  GitHubShowcase?
+  welcome         WelcomeConfig?
+  logConfig    LogConfig?
+  modConfig    ModConfig?
+  modCases     ModCase[]
+}
+
+model GuildModule {
+  guildId  String
+  moduleId String
+  enabled  Boolean @default(true)
+  guild    Guild   @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@id([guildId, moduleId])
+}
+
+model TicketPanel {
+  id                  String   @id @default(cuid())
+  guildId             String
+  channelId           String
+  messageId           String?
+  categoryId          String?
+  title               String
+  description         String
+  buttonLabel         String   @default("Ticket erstellen")
+  buttonEmoji         String?
+  color               String   @default("#5865F2")
+  supportRoleIds      Json     @default("[]")
+  ticketNameFormat    String   @default("ticket-{user}")
+  openMessage         String
+  maxOpenPerUser      Int      @default(1)
+  transcriptChannelId String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  guild   Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  tickets Ticket[]
+}
+
+model Ticket {
+  id          String       @id @default(cuid())
+  guildId     String
+  panelId     String
+  channelId   String       @unique
+  userId      String
+  claimedBy   String?
+  status      TicketStatus @default(OPEN)
+  closeReason String?
+  createdAt   DateTime     @default(now())
+  closedAt    DateTime?
+
+  guild Guild       @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  panel TicketPanel @relation(fields: [panelId], references: [id], onDelete: Cascade)
+
+  @@index([guildId, userId, status])
+}
+
+model GitHubFeed {
+  id        String   @id @default(cuid())
+  guildId   String
+  channelId String
+  repo      String?
+  secret    String
+  events    Json     @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+}
+
+model GitHubProject {
+  id          String   @id @default(cuid())
+  guildId     String
+  name        String
+  url         String
+  description String?
+  createdAt   DateTime @default(now())
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+}
+
+model GitHubShowcase {
+  guildId     String  @id
+  channelId   String?
+  messageId   String?
+  title       String  @default("Projekte")
+  description String  @default("Unsere Repos — klick auf einen Button oder Link.")
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+}
+
+model WelcomeConfig {
+  guildId        String   @id
+  enabled        Boolean  @default(true)
+  channelId      String?
+  message        String   @default("Willkommen {user} auf **{server}**!")
+  dmEnabled      Boolean  @default(false)
+  dmMessage      String?
+  autoRoleIds    Json     @default("[]")
+  leaveEnabled   Boolean  @default(false)
+  leaveChannelId String?
+  leaveMessage   String?
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+}
+
+model LogConfig {
+  guildId       String  @id
+  channelId     String?
+  messageDelete Boolean @default(true)
+  messageEdit   Boolean @default(true)
+  memberJoin    Boolean @default(true)
+  memberLeave   Boolean @default(true)
+  memberBan     Boolean @default(true)
+  memberKick    Boolean @default(true)
+  voice         Boolean @default(false)
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+}
+
+model ModConfig {
+  guildId               String  @id
+  logChannelId          String?
+  defaultTimeoutMinutes Int     @default(60)
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+}
+
+model ModCase {
+  id          String   @id @default(cuid())
+  guildId     String
+  userId      String
+  moderatorId String
+  type        String
+  reason      String?
+  durationMin Int?
+  test        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@index([guildId, userId])
+}
